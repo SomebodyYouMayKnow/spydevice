@@ -114,7 +114,7 @@ This is a starting allocation, not a production schematic. Verify the exact boar
 - `hardware/` — definitive schematic, pin map, and assembly diagrams when added.
 - `docs/` — build, flash, operation, and test notes when added.
 
-The first ESP32 firmware and backend implementation are present. Hardware integration, final schematic, enclosure, and assembly/operation instructions remain. Backend deployment, API credentials, an HTTPS endpoint, and real-device validation are also pending.
+The first ESP32 firmware and backend implementation are present. The HTTPS backend is deployed on the VPS and uses Codex CLI with the owner's ChatGPT sign-in for image analysis; local Piper neural speech avoids Platform API credits. A supplied FRQ image successfully produced a 22.05 kHz mono WAV supported by the firmware parser. Actual ESP32 playback and hardware integration, final schematic, enclosure, and assembly/operation instructions remain.
 
 ## Primary references
 
@@ -122,4 +122,3 @@ The first ESP32 firmware and backend implementation are present. Hardware integr
 - [Seeed camera and microSD guide](https://wiki.seeedstudio.com/xiao_esp32s3_camera_usage/)
 - [TI DRV2605L datasheet](https://www.ti.com/lit/ds/symlink/drv2605l.pdf)
 - [Analog Devices MAX98357A product information](https://www.analog.com/en/products/MAX98357A.html)
-

@@ -10,11 +10,12 @@ Double press during speech restarts playback. Double press after output repeats 
 
 ## Current implementation
 
-- `backend/server.py`: JPEG upload, device token check, session history, OpenAI image request with strict JSON output, optional WAV synthesis, repeat and reset endpoints.
+- `backend/server.py`: JPEG upload, device token check, session history, Codex CLI image analysis with a JSON schema, local WAV synthesis, repeat and reset endpoints.
 - `backend/prompt.txt`: question/part selection instructions and five output examples.
 - `backend/test_backend.py`: local handler test with mocked OpenAI responses; no live API call.
 - `backend/smoke_test.py`: live HTTPS smoke test with a supplied JPEG after deployment.
-- `backend/camera-assistant.service` and `backend/Caddyfile.example`: deployment starting points for a loopback Python service behind HTTPS.
+- `backend/camera-assistant.service` and `backend/Caddyfile.example`: deployment examples for a loopback Python service behind Caddy.
+- `backend/camera-assistant-direct-tls.service`: service currently deployed on the VPS with direct HTTPS on TCP 443.
 - `firmware/camera_assistant/camera_assistant.ino`: camera, Wi-Fi upload, MCQ buzz count, FRQ WAV playback, button gestures, and visible LED errors.
 - `firmware/camera_assistant/secrets.example.h`: configuration template. Actual Wi-Fi credentials, device token, and HTTPS root CA belong in an ignored `secrets.h`.
 
@@ -35,14 +36,14 @@ The D6 indicator avoids the documented GPIO21 user-LED/microSD-CS collision. Con
 
 ## Backend and deployment decisions
 
-The backend runs on Python 3.11+ with only standard-library dependencies. The default model is `gpt-4.1-mini`, configurable through `OPENAI_MODEL`; speech uses `gpt-4o-mini-tts`. The OpenAI API key stays on the server. The ESP32 stores only the backend device token and the server's TLS trust root in its local ignored configuration. Public requests should enter through HTTPS on port 443 and proxy to Python bound to `127.0.0.1:8080`; do not expose plain HTTP with the device token and images.
+The backend runs on Python 3.11+ with only standard-library dependencies. Image analysis uses Codex CLI authenticated through ChatGPT device-code sign-in; Piper's Lessac medium neural voice generates speech locally in WAV format. This flow does not require API credits or a Platform API key. The ESP32 accepts mono 16-bit PCM WAV from 8–48 kHz, including Piper's voice output. The ESP32 stores only the backend device token in its ignored local configuration and trusts the server certificate checked into `server_ca.h`. Public requests use direct HTTPS on port 443; no plain HTTP application port is exposed.
 
-The server IP supplied in chat is `187.124.250.242`. SSH previously reported a changed host key. Do not authenticate or change the firewall until the new fingerprint is independently verified through the hosting provider's console. Server OS, DNS hostname, API key, and actual deploy path are not yet known. A password supplied in chat has not been written into the repository.
+The server IP is `187.124.250.242`, running Ubuntu 26.04.1. The backend is deployed under `/opt/camera-assistant/backend` and running as a systemd service. A self-signed HTTPS certificate for the IP is pinned in the firmware trust header; its private key is only on the VPS. The OS firewall allows TCP 22 and 443. Codex CLI is installed and the service account has completed ChatGPT device-code sign-in. The image route was verified with an FRQ sample. Piper generated mono 16-bit WAV at 22.05 kHz, supported by the current ESP32 playback parser. A powered-on hardware playback test remains.
 
 ## Remaining work
 
-1. Verify the server host fingerprint out of band, provide a domain pointing to the VPS, and provision an OpenAI API project key and device token on the VPS. Then deploy the backend, set up HTTPS, and open TCP 80/443 while preserving SSH access.
-2. Run the backend test script on the server, then perform a real API/image/TTS smoke test and verify the returned WAV encoding.
+1. Flash and run the updated firmware on the ESP32 and test capture, MCQ haptics, Piper FRQ audio, repeat/restart, and stop gestures on actual hardware.
+2. Reconcile both BOM workbooks with the purchased parts, finalize schematic/power design, and test for brownouts under combined load.
 3. Compile the ESP32 sketch with the required Arduino board support and libraries. Connect the actual parts, provision `secrets.h`, and confirm the LED, camera, Wi-Fi, haptic driver, and amplifier pinout.
 4. Test MCQ finger targeting, FRQ context across photos, context-only behavior, audio restart/stop, repeat, unclear targets, and loss of Wi-Fi. Tune the prompt with real images if needed.
 5. Reconcile both BOM workbooks with the actual purchased parts, finalize schematic and power design, and test for brownouts under camera/Wi-Fi/audio/haptic load.
@@ -56,4 +57,3 @@ The server IP supplied in chat is `187.124.250.242`. SSH previously reported a c
 - [OpenAI image input](https://developers.openai.com/api/docs/guides/images-vision)
 - [OpenAI structured output](https://developers.openai.com/api/docs/guides/structured-outputs)
 - [OpenAI text to speech](https://developers.openai.com/api/docs/guides/text-to-speech)
-

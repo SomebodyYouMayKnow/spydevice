@@ -1,20 +1,20 @@
 """Minimal device image gateway. Python 3.11+, standard library only."""
 
-import base64
 from contextlib import contextmanager
 import hmac
 import json
 import os
 import re
 import secrets
+import ssl
 import sqlite3
+import subprocess
+import tempfile
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.error import HTTPError, URLError
 from urllib.parse import parse_qs, urlsplit
-from urllib.request import Request, urlopen
 
 PROMPT_FILE = Path(__file__).with_name("prompt.txt")
 DB_PATH = Path(os.getenv("HISTORY_DB", str(Path(__file__).with_name("history.db"))))
@@ -23,9 +23,10 @@ AUDIO_TTL_SECONDS = 300
 AUDIO = {}
 AUDIO_LOCK = threading.Lock()
 ACTIVE_AI = threading.BoundedSemaphore(2)
-MODEL = os.getenv("OPENAI_MODEL", "gpt-4.1-mini")
-TTS_MODEL = os.getenv("OPENAI_TTS_MODEL", "gpt-4o-mini-tts")
-TTS_VOICE = os.getenv("OPENAI_TTS_VOICE", "coral")
+MODEL = os.getenv("CODEX_MODEL", "gpt-6-astra")
+CODEX_BIN = os.getenv("CODEX_BIN", "codex")
+PIPER_PYTHON = os.getenv("PIPER_PYTHON", "/opt/camera-assistant/tts-venv/bin/python")
+PIPER_MODEL = os.getenv("PIPER_MODEL", "/var/lib/camera-assistant/voices/en_US-lessac-medium.onnx")
 DB_LOCK = threading.Lock()
 
 
@@ -97,83 +98,43 @@ def store_audio(wav):
     return "/v1/audio/" + audio_id
 
 
-def openai_request(path, payload, *, audio=False):
-    key = os.environ["OPENAI_API_KEY"]
-    request = Request(
-        "https://api.openai.com/v1/" + path,
-        data=json.dumps(payload).encode("utf-8"),
-        headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
-        method="POST",
-    )
-    with urlopen(request, timeout=90) as response:
-        body = response.read()
-    return body if audio else json.loads(body)
+def codex_run(image, prompt):
+    with tempfile.TemporaryDirectory(prefix="camera-capture-") as directory:
+        photo = Path(directory) / "capture.jpg"
+        schema = Path(directory) / "answer-schema.json"
+        output = Path(directory) / "answer.json"
+        photo.write_bytes(image)
+        schema.write_text(json.dumps({
+            "type": "object", "additionalProperties": False,
+            "properties": {
+                "kind": {"type": "string", "enum": ["mcq", "frq", "unknown"]},
+                "action": {"type": "string", "enum": ["answer", "context_only", "unclear"]},
+                "question_id": {"type": "string"}, "part_id": {"type": "string"},
+                "context_summary": {"type": "string"},
+                "answer_index": {"type": ["integer", "null"]},
+                "speech_text": {"type": "string"},
+            },
+            "required": ["kind", "action", "question_id", "part_id", "context_summary", "answer_index", "speech_text"],
+        }), encoding="utf-8")
+        command = [CODEX_BIN, "exec", "--model", MODEL, "--ephemeral", "--skip-git-repo-check",
+                   "--sandbox", "read-only", "--output-schema", str(schema),
+                   "--output-last-message", str(output), "--image", str(photo), "-"]
+        result = subprocess.run(command, input=prompt, text=True, capture_output=True,
+                                timeout=150, check=False)
+        if result.returncode or not output.is_file():
+            raise RuntimeError("codex_run_failed")
+        return json.loads(output.read_text(encoding="utf-8"))
 
 
 def analyze(image, history):
     prompt = PROMPT_FILE.read_text(encoding="utf-8").strip()
     if not prompt or prompt.startswith("TODO:"):
         raise ValueError("prompt_not_configured")
-    image_url = "data:image/jpeg;base64," + base64.b64encode(image).decode("ascii")
-    result = openai_request(
-        "responses",
-        {
-            "model": MODEL,
-            "store": False,
-            "instructions": prompt,
-            "input": [
-                {
-                    "role": "user",
-                    "content": [
-                        {"type": "input_text", "text": (
-                            "Previous captures in this session, oldest first, as compact text context: "
-                            + json.dumps(history, ensure_ascii=False)
-                            + "\nAnalyze the CURRENT image and the finger's CURRENT target. "
-                            "Use prior context only for the same question."
-                        )},
-                        {"type": "input_image", "image_url": image_url, "detail": "auto"},
-                    ],
-                }
-            ],
-            "text": {
-                "format": {
-                    "type": "json_schema",
-                    "name": "device_reply",
-                    "strict": True,
-                    "schema": {
-                        "type": "object",
-                        "properties": {
-                            "kind": {"type": "string", "enum": ["mcq", "frq", "unknown"]},
-                            "action": {"type": "string", "enum": ["answer", "context_only", "unclear"]},
-                            "question_id": {"type": "string"},
-                            "part_id": {"type": "string"},
-                            "context_summary": {"type": "string"},
-                            "answer_index": {"type": ["integer", "null"]},
-                            "speech_text": {"type": "string"},
-                        },
-                        "required": [
-                            "kind", "action", "question_id", "part_id",
-                            "context_summary", "answer_index", "speech_text"
-                        ],
-                        "additionalProperties": False,
-                    },
-                }
-            },
-            "max_output_tokens": 500,
-        },
-    )
-    if result.get("status") != "completed":
-        raise RuntimeError("model_response_incomplete")
-    output = [
-        part["text"]
-        for item in result.get("output", [])
-        if item.get("type") == "message"
-        for part in item.get("content", [])
-        if part.get("type") == "output_text"
-    ]
-    if not output:
-        raise RuntimeError("model_returned_no_text")
-    answer = json.loads("".join(output))
+    prompt += ("\n\nPrevious captures in this session, oldest first, as compact text context: "
+               + json.dumps(history, ensure_ascii=False)
+               + "\nAnalyze the CURRENT image and the finger's CURRENT target. "
+                 "Use prior context only for the same question. Return only one JSON object.")
+    answer = codex_run(image, prompt)
     if answer.get("kind") not in {"mcq", "frq", "unknown"} or answer.get("action") not in {"answer", "context_only", "unclear"}:
         raise RuntimeError("invalid_classification")
     for key in ("question_id", "part_id", "context_summary", "speech_text"):
@@ -197,11 +158,15 @@ def analyze(image, history):
 
 
 def synthesize(speech):
-    return openai_request(
-        "audio/speech",
-        {"model": TTS_MODEL, "voice": TTS_VOICE, "input": speech, "response_format": "wav"},
-        audio=True,
-    )
+    with tempfile.TemporaryDirectory(prefix="camera-speech-") as directory:
+        output = Path(directory) / "speech.wav"
+        subprocess.run([PIPER_PYTHON, "-m", "piper", "-m", PIPER_MODEL,
+                        "-f", str(output), "--", speech],
+                       capture_output=True, timeout=20, check=True)
+        wav = output.read_bytes()
+        if len(wav) < 44 or not wav.startswith(b"RIFF") or b"WAVE" not in wav[:12]:
+            raise RuntimeError("invalid_speech_wav")
+        return wav
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -276,12 +241,9 @@ class Handler(BaseHTTPRequestHandler):
                 self.reply(404, {"error": "no_previous_answer"})
                 return
             if answer["kind"] == "frq" and answer["speech_text"]:
-                if not os.getenv("OPENAI_API_KEY"):
-                    self.reply(503, {"error": "openai_key_not_configured"})
-                    return
                 try:
                     path = store_audio(synthesize(answer["speech_text"]))
-                except (HTTPError, URLError, TimeoutError, OSError):
+                except (subprocess.SubprocessError, OSError):
                     self.reply(502, {"error": "speech_unavailable"})
                     return
             else:
@@ -313,9 +275,6 @@ class Handler(BaseHTTPRequestHandler):
         if len(image) != length or not image.startswith(b"\xff\xd8") or not image.endswith(b"\xff\xd9"):
             self.reply(400, {"error": "invalid_jpeg"})
             return
-        if not os.getenv("OPENAI_API_KEY"):
-            self.reply(503, {"error": "openai_key_not_configured"})
-            return
         if not ACTIVE_AI.acquire(blocking=False):
             self.reply(429, {"error": "server_busy"})
             return
@@ -332,7 +291,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.reply(503, {"error": "prompt_not_configured"})
             else:
                 self.reply(502, {"error": "invalid_model_reply"})
-        except (HTTPError, URLError, TimeoutError, RuntimeError, json.JSONDecodeError, sqlite3.Error, OSError):
+        except (subprocess.SubprocessError, RuntimeError, json.JSONDecodeError,
+                sqlite3.Error, OSError):
             self.reply(502, {"error": "ai_service_unavailable"})
         finally:
             ACTIVE_AI.release()
@@ -345,9 +305,18 @@ def main():
     port = int(os.getenv("PORT", "8080"))
     with database():
         pass
-    ThreadingHTTPServer((host, port), Handler).serve_forever()
+    server = ThreadingHTTPServer((host, port), Handler)
+    cert = os.getenv("TLS_CERT_FILE")
+    key = os.getenv("TLS_KEY_FILE")
+    if bool(cert) != bool(key):
+        raise SystemExit("Set both TLS_CERT_FILE and TLS_KEY_FILE, or neither")
+    if cert:
+        context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        context.minimum_version = ssl.TLSVersion.TLSv1_2
+        context.load_cert_chain(cert, key)
+        server.socket = context.wrap_socket(server.socket, server_side=True)
+    server.serve_forever()
 
 
 if __name__ == "__main__":
     main()
-

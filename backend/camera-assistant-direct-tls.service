@@ -1,0 +1,28 @@
+[Unit]
+Description=Camera assistant HTTPS gateway
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=cameraassistant
+Group=cameraassistant
+WorkingDirectory=/opt/camera-assistant/backend
+EnvironmentFile=/etc/camera-assistant.env
+Environment=CODEX_HOME=/var/lib/camera-assistant/codex
+Environment=PIPER_PYTHON=/opt/camera-assistant/tts-venv/bin/python
+Environment=PIPER_MODEL=/var/lib/camera-assistant/voices/en_US-lessac-medium.onnx
+Environment=HISTORY_DB=/var/lib/camera-assistant/history.db
+ExecStart=/usr/bin/python3 /opt/camera-assistant/backend/server.py
+Restart=on-failure
+RestartSec=3
+StateDirectory=camera-assistant
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
