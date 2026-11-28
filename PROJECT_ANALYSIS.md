@@ -1,78 +1,59 @@
 # Project Analysis and Working Brief
 
-## What this project is
+## Product behavior
 
-Build a portable, button-operated camera assistant based on the Seeed Studio XIAO ESP32-S3 Sense. A deliberate shutter press captures one still image. A visible light indicates capture, a small motor gives haptic feedback, and a speaker can play a short sound or prompt. Images are saved to microSD or sent over Wi-Fi to a destination the owner has explicitly configured.
+The Seeed XIAO ESP32-S3 Sense takes one still photo after a deliberate button press with a visible capture indicator. A finger in the photo selects a printed question or free-response part. The ESP32 uploads the JPEG over authenticated HTTPS to an owner-controlled backend.
 
-The intended use is visible, consent-based photography. Capture must be clearly indicated. Do not design hidden recording, covert transmission, or concealed signaling into the device.
+The backend classifies the current target as MCQ, FRQ, context-only FRQ, or unclear. For MCQ, it returns a 1-based choice index; the ESP32 buzzes that number of times through the DRV2605L motor driver. For an answered FRQ part, the backend returns a brief spoken answer and synthesized WAV; the ESP32 plays it through a MAX98357A amplifier and speaker. A photo with no FRQ part indicated adds context without answering. The backend keeps up to eight recent compact text turns per device session in SQLite, without storing raw images.
 
-## User-facing behavior
+Double press during speech restarts playback. Double press after output repeats the last answered MCQ or FRQ. Triple press during speech or buzzing stops it. A server reset endpoint clears a session when needed.
 
-1. Run from USB or a protected single-cell LiPo.
-2. Wait for an intentional momentary-button press.
-3. Turn on a visible capture indicator, capture a still, and give a brief vibration confirmation.
-4. Save locally or deliver over Wi-Fi, according to a deliberate owner-configured mode.
-5. Play an audio cue/response when audio is available.
-6. Show or signal failures for camera, storage, Wi-Fi, or audio; do not silently claim success.
+## Current implementation
 
-The board and breakouts alone do not provide these behaviors; firmware and integration are required.
+- `backend/server.py`: JPEG upload, device token check, session history, OpenAI image request with strict JSON output, optional WAV synthesis, repeat and reset endpoints.
+- `backend/prompt.txt`: question/part selection instructions and five output examples.
+- `backend/test_backend.py`: local handler test with mocked OpenAI responses; no live API call.
+- `backend/smoke_test.py`: live HTTPS smoke test with a supplied JPEG after deployment.
+- `backend/camera-assistant.service` and `backend/Caddyfile.example`: deployment starting points for a loopback Python service behind HTTPS.
+- `firmware/camera_assistant/camera_assistant.ino`: camera, Wi-Fi upload, MCQ buzz count, FRQ WAV playback, button gestures, and visible LED errors.
+- `firmware/camera_assistant/secrets.example.h`: configuration template. Actual Wi-Fi credentials, device token, and HTTPS root CA belong in an ignored `secrets.h`.
 
-## Current parts plan
+The two BOM workbooks are present on GitHub but absent from this local workspace snapshot. Their contents have not been reviewed or modified. The parts list remains unchanged.
 
-- **Controller/camera/storage:** Seeed Studio XIAO ESP32-S3 Sense, its camera module, and its onboard microSD slot.
-- **Haptics:** DRV2605L driver breakout plus a separate two-wire 3 V coin ERM motor.
-- **Audio:** MAX98357A I2S amplifier breakout plus one 8 Ω, 1 W mini speaker.
-- **Power:** Protected 3.7 V, 1200 mAh LiPo (EEMB LP803048 candidate), mating JST-PH 2.0 mm pigtail, and USB charging through the XIAO as described in the project notes.
-- **Already owned:** Momentary shutter button, LED, current-limiting resistor, and prototype/breakout board. Reuse these if suitable.
-- **Optional:** FAT32 microSD up to 32 GB if a suitable card is not already owned.
+## Hardware map used by firmware
 
-The project notes identify Amazon listing candidates, not verified purchases. Confirm the actual board/module pin labels, connector mating, battery polarity, motor type, and electrical limits on received parts before wiring. The workbook BOMs should be reviewed when they are available in the workspace; they are referenced in `goal.md` but are not present in the current workspace file listing.
-
-## Proposed electrical map (provisional)
-
-| Function | Proposed XIAO connection | Notes |
+| Function | XIAO pin / GPIO | Status |
 |---|---|---|
-| Shutter button | D3 / GPIO4 to button; other side to GND | Use internal pull-up; pressed reads low. |
-| Haptic driver I2C | SDA D4 / GPIO5; SCL D5 / GPIO6 | Driver supply proposed at 3V3; common ground. Confirm breakout pull-ups and labels. |
-| Haptic motor | Driver OUT+ / OUT− | Never connect motor directly to an MCU GPIO. Confirm the purchased breakout exposes its outputs. |
-| Speaker I2S | BCLK D0 / GPIO1; WS/LRC D1 / GPIO2; DIN D2 / GPIO3 | Provisional; configure firmware to match. Keep speaker between SPK+/SPK−; neither lead goes to ground. |
-| Capture indicator | Existing LED + resistor on a GPIO still to be selected | Do not blindly use GPIO21 while microSD is active: the XIAO Sense pin map also assigns GPIO21 to onboard SD chip-select. Verify LED polarity/resistor and choose an unconflicted exposed pin. |
-| Camera | Sense camera connector | Uses the camera-specific pins on the Sense expansion board. |
-| microSD | Sense slot | GPIO21 chip select and GPIO7/8/9 SPI (D8/D9/D10); leave reserved pins alone. FAT32, max 32 GB per Seeed guide. |
-| Power/ground | LiPo to verified BAT pads; all modules share ground | Verify battery polarity with labels/meter before soldering. Avoid powering the amplifier from 3V3 unless the board’s requirements and load budget support it. |
+| Button to ground | D3 / GPIO4 | Implemented with internal pull-up |
+| External visible LED and resistor | D6 / GPIO43 | Provisional; uses hardware UART TX pin |
+| DRV2605L I2C | D4 / GPIO5 SDA, D5 / GPIO6 SCL | Requires breakout/motor verification |
+| MAX98357A I2S | D0 / GPIO1 BCLK, D1 / GPIO2 WS, D2 / GPIO3 DIN | Requires actual amplifier and WAV playback check |
+| Sense camera | Dedicated camera connector GPIOs | Configured for JPEG VGA capture; exact module to verify |
+| Sense microSD | GPIO21 CS, GPIO7/8/9 SPI | Unused by initial firmware; pins remain reserved |
 
-The proposed I2S pins D0–D2 and haptic I2C pins D4–D5 are exposed XIAO pins and are not the documented Sense camera or onboard SD pins. This remains a firmware and simultaneous-operation check, not a finished schematic.
+The D6 indicator avoids the documented GPIO21 user-LED/microSD-CS collision. Confirm LED polarity, resistor, physical placement, and whether the selected board revision allows GPIO43 for this use. The firmware can command the LED pin but cannot electrically detect a failed or disconnected LED.
 
-## Important constraints and risks
+## Backend and deployment decisions
 
-1. **Indicator versus SD chip select:** GPIO21 is listed as both the Sense user LED and onboard SD CS. The existing indicator wiring and simultaneous SD behavior must be resolved before final pin assignment. Prefer a separate verified GPIO for the external capture indicator; preserve the capture indicator as a product requirement.
-2. **Pin map and camera revision:** Camera modules and board revisions can vary. Use the official pin map for the exact hardware received. Seeed's latest documentation describes OV5640 in current kits and legacy OV2640/OV3660 support; firmware must match the actual module.
-3. **Unverified haptic listing:** Confirm the DRV2605L breakout has accessible OUT+/OUT− or equivalent and that its logic/power wiring is suitable. Confirm the motor is a compatible 3 V ERM actuator.
-4. **Battery connection and protection:** Match JST mating connector and polarity. Confirm the cell protection, physical fit, charge path, and runtime expectations. Do not infer polarity from wire colors alone.
-5. **Power and brownouts:** Camera, Wi-Fi transmit, audio peaks, and motor drive can coincide. The battery and wiring must support peak current. Test the combined load; consider sequencing capture, haptic, and audio if needed. Keep audio volume moderate during integration.
-6. **Speaker/amplifier:** MAX98357A silicon supports 2.5–5.5 V and I2S, but breakout-board VIN limits still need checking. Its speaker output is differential; connect the speaker only across the marked outputs.
-7. **Data delivery and privacy:** Decide local-only versus owner-configured Wi-Fi delivery and how credentials/destination are provisioned. Do not bake private credentials into public firmware or transmit images to an unconfigured recipient. Define clear delivery/failure feedback.
-8. **Physical build:** No enclosure, final schematic, firmware, or detailed assembly guide is currently present. Make the camera, indicator, button, and speaker visible/usable in the enclosure.
+The backend runs on Python 3.11+ with only standard-library dependencies. The default model is `gpt-4.1-mini`, configurable through `OPENAI_MODEL`; speech uses `gpt-4o-mini-tts`. The OpenAI API key stays on the server. The ESP32 stores only the backend device token and the server's TLS trust root in its local ignored configuration. Public requests should enter through HTTPS on port 443 and proxy to Python bound to `127.0.0.1:8080`; do not expose plain HTTP with the device token and images.
 
-## Recommended order of work
+The server IP supplied in chat is `187.124.250.242`. SSH previously reported a changed host key. Do not authenticate or change the firewall until the new fingerprint is independently verified through the hosting provider's console. Server OS, DNS hostname, API key, and actual deploy path are not yet known. A password supplied in chat has not been written into the repository.
 
-1. **Reconcile inventory:** Inspect both BOM workbooks and actual owned/purchased parts. Resolve the haptic board, motor, battery connector/polarity, speaker connection, and SD-card availability.
-2. **Freeze interfaces:** Verify exact board/camera revision and assign every GPIO. Resolve GPIO21 LED/SD-CS conflict. Draw a wiring diagram with supply rails, grounds, connectors, and pin names.
-3. **Bring up firmware in slices:** Verify camera still capture; verify SD save/read; verify shutter and indicator; verify haptic; verify I2S prompt; then add Wi-Fi delivery. Keep visible status/error behavior from the start.
-4. **Integrate power:** Measure behavior on USB and battery. Exercise camera + Wi-Fi + haptic + speaker at realistic peak load, watch for resets/brownouts, and adjust sequencing or power design.
-5. **Finish assembly and operation notes:** Prepare a visible, accessible enclosure, wiring/schematic, firmware setup/flash instructions, battery/charging notes, and a concise use/failure guide.
+## Remaining work
 
-## Current state and next concrete task
+1. Verify the server host fingerprint out of band, provide a domain pointing to the VPS, and provision an OpenAI API project key and device token on the VPS. Then deploy the backend, set up HTTPS, and open TCP 80/443 while preserving SSH access.
+2. Run the backend test script on the server, then perform a real API/image/TTS smoke test and verify the returned WAV encoding.
+3. Compile the ESP32 sketch with the required Arduino board support and libraries. Connect the actual parts, provision `secrets.h`, and confirm the LED, camera, Wi-Fi, haptic driver, and amplifier pinout.
+4. Test MCQ finger targeting, FRQ context across photos, context-only behavior, audio restart/stop, repeat, unclear targets, and loss of Wi-Fi. Tune the prompt with real images if needed.
+5. Reconcile both BOM workbooks with the actual purchased parts, finalize schematic and power design, and test for brownouts under camera/Wi-Fi/audio/haptic load.
 
-The GitHub repository is `SomebodyYouMayKnow/spydevice` on `main`. The remote repository contains `README.md`, `goal.md`, `LICENSE`, and both BOM workbooks. In this local workspace snapshot, the workbooks and LICENSE are not present, so their contents could not be reviewed here. An image gateway backend now exists in `backend/`, but it still needs the owner's prompt, API project key, device token, HTTPS hostname, and VPS deployment. There is no ESP32 firmware, definitive schematic, enclosure, or assembly manual yet.
+## References
 
-The next useful task is to inspect the BOM workbooks and the actual parts, then resolve the capture-indicator GPIO and exact breakout wiring before making a definitive schematic or firmware pin configuration. Start firmware validation with button/indicator and camera/microSD, then add haptics, audio, and Wi-Fi delivery in stages.
-
-## Primary references consulted
-
-- Seeed XIAO ESP32-S3 Sense setup and pin map: https://wiki.seeedstudio.com/xiao_esp32s3_getting_started/
-- Seeed camera and microSD guide: https://wiki.seeedstudio.com/xiao_esp32s3_camera_usage/
-- TI DRV2605L datasheet: https://www.ti.com/lit/ds/symlink/drv2605l.pdf
-- Analog Devices MAX98357A product information: https://www.analog.com/en/products/MAX98357A.html
-- Espressif ESP32-S3 I2S documentation: https://docs.espressif.com/projects/esp-idf/en/latest/esp32s3/api-reference/peripherals/i2s.html
+- [Seeed XIAO ESP32-S3 Sense pin map](https://wiki.seeedstudio.com/xiao_esp32s3_getting_started/)
+- [Seeed camera guidance](https://wiki.seeedstudio.com/xiao_esp32s3_camera_usage/)
+- [Arduino-ESP32 I2S API](https://docs.espressif.com/projects/arduino-esp32/en/latest/api/i2s.html)
+- [Adafruit DRV2605 library](https://github.com/adafruit/Adafruit_DRV2605_Library)
+- [OpenAI image input](https://developers.openai.com/api/docs/guides/images-vision)
+- [OpenAI structured output](https://developers.openai.com/api/docs/guides/structured-outputs)
+- [OpenAI text to speech](https://developers.openai.com/api/docs/guides/text-to-speech)
 

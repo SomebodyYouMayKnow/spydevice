@@ -2,18 +2,19 @@
 
 ## Goal
 
-Build a portable, button-operated camera assistant around the **Seeed Studio XIAO ESP32-S3 Sense**. A deliberate shutter press captures a still image. A conspicuous indicator is on before and throughout each capture. The device gives a short haptic confirmation and can play a brief audio cue. Photos are saved to microSD or sent over Wi-Fi only to a destination the owner has configured.
+Build a portable, button-operated question assistant around the **Seeed Studio XIAO ESP32-S3 Sense**. A deliberate shutter press captures a still image with a conspicuous capture indicator. The ESP32 sends the photo over HTTPS to an owner-controlled backend, which asks an AI model to identify the question or part indicated by a finger. The device returns a multiple-choice answer as a count of haptic pulses or a free-response answer as brief speech through its speaker.
 
-This project is for visible, consent-based photography. It must not support hidden recording, covert transmission, or concealed signaling. Do not capture an image if the capture indicator cannot be turned on. Network delivery must be disabled until a destination and credentials are configured by the owner.
+This project is for visible, consent-based photography. The camera must not support hidden or automatic recording. Network delivery must be disabled until the backend destination and credentials are configured by the owner. Verify the capture indicator works in the assembled device; the firmware cannot sense a failed LED electrically.
 
 ## Expected behavior
 
 1. Power from USB or a protected single-cell LiPo.
 2. Wait for an intentional press of the existing momentary button.
 3. Turn on the capture indicator, capture one still, then turn the indicator off after capture is complete.
-4. Give a short haptic confirmation and, when available, play a brief audio cue.
-5. Save locally or deliver over Wi-Fi according to an explicitly configured mode.
-6. Report camera, storage, Wi-Fi, or playback failures through a visible LED status pattern. Haptics/audio may supplement status but cannot be the only failure signal.
+4. For an MCQ, return the 1-based correct choice index and buzz that many times. For an FRQ, identify the pointed part and speak the brief answer. If no FRQ part is indicated, save context only.
+5. Keep compact history across photos so a stem, diagram, and later FRQ part can be interpreted together. Do not answer an ambiguous finger target.
+6. Double press during speech restarts it; double press after an answer repeats the last MCQ or FRQ answer. Triple press during output stops playback.
+7. Report camera, network, AI, and playback failures through a visible LED status pattern.
 
 Photo capture, storage, playback, and network delivery require firmware. A capture indicator/status behavior is a core requirement, not an optional feature.
 
@@ -88,7 +89,8 @@ This is a starting allocation, not a production schematic. Verify the exact boar
 - Implement button debounce and one-image-per-press behavior.
 - Make the capture indicator state machine reliable: indicator on before capture, remains on throughout exposure, then off; refuse capture if the indicator cannot be activated.
 - Provide an unambiguous LED status/failure pattern independent of speaker and haptic availability.
-- Start with local microSD capture. Add Wi-Fi transfer only after destination setup, credential storage, delivery feedback, and failure behavior are defined. Never ship credentials in source control. The backend contract is in `backend/README.md`.
+- Use authenticated HTTPS to upload deliberate JPEG captures to the backend. Keep the OpenAI key on the server, and keep the device token and Wi-Fi password out of source control. The protocol is in `backend/README.md`.
+- Persist compact per-session question context in the backend. Keep raw images out of the history database.
 - Avoid continuous recording and automatic transmission; this is a deliberate still-photo device.
 
 ## Compatibility checks before assembly
@@ -112,7 +114,7 @@ This is a starting allocation, not a production schematic. Verify the exact boar
 - `hardware/` — definitive schematic, pin map, and assembly diagrams when added.
 - `docs/` — build, flash, operation, and test notes when added.
 
-ESP32 firmware, final schematic, enclosure, and detailed assembly/operation instructions remain to be created. Backend deployment, the owner's prompt, API credentials, and the public HTTPS endpoint also remain to be configured.
+The first ESP32 firmware and backend implementation are present. Hardware integration, final schematic, enclosure, and assembly/operation instructions remain. Backend deployment, API credentials, an HTTPS endpoint, and real-device validation are also pending.
 
 ## Primary references
 
