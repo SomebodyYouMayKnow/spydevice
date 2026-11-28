@@ -1,100 +1,122 @@
-# Project Goal: Camera, Speaker, and Haptic Assistant
+# Project Goal: Visible Camera Assistant
 
 ## Goal
 
-Build a portable, button-operated camera assistant around the **Seeed Studio XIAO ESP32-S3 Sense**. A deliberate button press captures a still image. The device gives a vibration confirmation and can play a short audio response through a speaker. Photos may be saved to a microSD card or sent over Wi-Fi to a recipient the owner has explicitly configured.
+Build a portable, button-operated camera assistant around the **Seeed Studio XIAO ESP32-S3 Sense**. A deliberate shutter press captures a still image. A conspicuous indicator is on before and throughout each capture. The device gives a short haptic confirmation and can play a brief audio cue. Photos are saved to microSD or sent over Wi-Fi only to a destination the owner has configured.
 
-This is for **visible, consent-based photography**. The camera must show a clear recording/capture indicator. It is not intended for hidden recording, covert transmission, or concealed signaling.
+This project is for visible, consent-based photography. It must not support hidden recording, covert transmission, or concealed signaling. Do not capture an image if the capture indicator cannot be turned on. Network delivery must be disabled until a destination and credentials are configured by the owner.
 
 ## Expected behavior
 
-1. Power on from a protected single-cell LiPo battery or USB.
-2. Press the existing momentary button to take a still photo.
-3. Turn on the existing LED during capture and provide a short haptic confirmation.
-4. Save the photo to microSD, or send it over Wi-Fi to a configured destination.
-5. Play a short audio prompt or response through the speaker when the firmware has audio available.
-6. Fail visibly if storage, Wi-Fi, camera initialization, or audio playback is unavailable.
+1. Power from USB or a protected single-cell LiPo.
+2. Wait for an intentional press of the existing momentary button.
+3. Turn on the capture indicator, capture one still, then turn the indicator off after capture is complete.
+4. Give a short haptic confirmation and, when available, play a brief audio cue.
+5. Save locally or deliver over Wi-Fi according to an explicitly configured mode.
+6. Report camera, storage, Wi-Fi, or playback failures through a visible LED status pattern. Haptics/audio may supplement status but cannot be the only failure signal.
 
-Audio playback, photo capture, storage, and network delivery all require firmware; the parts alone do not implement these features.
+Photo capture, storage, playback, and network delivery require firmware. A capture indicator/status behavior is a core requirement, not an optional feature.
 
 ## Parts and sourcing
 
-### Seeed Studio
+The repository includes two BOM workbooks:
 
-- **XIAO ESP32-S3 Sense** — ESP32-S3 controller with camera and microSD support: [product page](https://www.seeedstudio.com/XIAO-ESP32S3-Sense-p-5639.html)
+- `Animal Camera + Haptics BOM.xlsx` — newer Seeed-first list.
+- `Wearable Camera Assistant BOM.xlsx` — earlier sourcing and compatibility comparison.
 
-### Amazon
+The following are listed candidates. A listing is not evidence that a component has been purchased or that the exact breakout matches this wiring plan; inspect the received parts and workbook notes before assembly.
 
-- **DRV2605L haptic motor driver board** — [ASIN B0B6CK4XLF](https://www.amazon.com/dp/B0B6CK4XLF). Verify that the purchased board exposes motor outputs marked OUT+ / OUT− (or equivalent); this listing's output pin details still need confirmation.
-- **3V coin vibration motor** — [ASIN B0B4SMWM52](https://www.amazon.com/dp/B0B4SMWM52). The motor is separate from the driver board.
-- **MAX98357A I2S amplifier breakout** — [ASIN B0DPJRLMDJ](https://www.amazon.com/dp/B0DPJRLMDJ). The listing is a two-board pack; this project uses one.
-- **8 Ω, 1 W mini speaker pack** — [ASIN B0D7S8FFKY](https://www.amazon.com/dp/B0D7S8FFKY). Use one speaker. The speaker lead/connector may need adapting to the amplifier's speaker terminals.
-- **Protected 3.7 V, 1200 mAh LiPo** — EEMB LP803048, [ASIN B09G2S88Q3](https://www.amazon.com/dp/B09G2S88Q3). Check that the Amazon offer is available and confirm the battery connector and polarity.
-- **JST-PH 2.0 mm 2-pin cable set** — [ASIN B0D4MDNZ9D](https://www.amazon.com/dp/B0D4MDNZ9D). Use a mating pigtail to connect the battery to the XIAO battery pads. Confirm the connector mate and polarity before attaching it.
-- **microSD card, up to 32 GB**, only if local photo storage is wanted and no card is already owned. Format it FAT32. The Sense board has the card slot.
+### Main controller
+
+- **XIAO ESP32-S3 Sense** — ESP32-S3 controller with camera and onboard microSD support: [Seeed product page](https://www.seeedstudio.com/XIAO-ESP32S3-Sense-p-5639.html).
+
+### Other candidate parts
+
+- **DRV2605L haptic driver board** — [Amazon listing, ASIN B0B6CK4XLF](https://www.amazon.com/dp/B0B6CK4XLF). Confirm this exact breakout exposes motor outputs (OUT+ / OUT− or equivalent), its actual pin labels, and suitable 3.3 V I2C pull-ups.
+- **3 V coin motor** — [Amazon listing, ASIN B0B4SMWM52](https://www.amazon.com/dp/B0B4SMWM52). Confirm it is a compatible two-wire ERM motor.
+- **MAX98357A I2S amplifier breakout** — [Amazon listing, ASIN B0DPJRLMDJ](https://www.amazon.com/dp/B0DPJRLMDJ). Use one board from the listed two-board pack. Check the breakout's VIN range and pin labels.
+- **8 Ω, 1 W mini speaker** — [Amazon listing, ASIN B0D7S8FFKY](https://www.amazon.com/dp/B0D7S8FFKY). Confirm the leads can be properly terminated at the amplifier.
+- **Protected 3.7 V, 1200 mAh LiPo candidate** — EEMB LP803048, [Amazon listing, ASIN B09G2S88Q3](https://www.amazon.com/dp/B09G2S88Q3). Confirm purchase availability, protection, physical fit, connector and polarity.
+- **JST-PH 2.0 mm two-pin cable candidate** — [Amazon listing, ASIN B0D4MDNZ9D](https://www.amazon.com/dp/B0D4MDNZ9D). Confirm it mates with the battery and XIAO battery pads; verify polarity before soldering.
+- **microSD card up to 32 GB**, only if local storage is wanted and a suitable card is not already owned. Format FAT32.
 
 ### Already owned
 
-Use the existing momentary pushbutton as the shutter, plus the existing LED, current-limiting resistor, and prototype/breakout board. Do not buy duplicates unless the parts on hand are unsuitable.
+Reuse the existing momentary pushbutton, LED, current-limiting resistor, and prototype/breakout board if their condition and ratings are suitable. Do not buy duplicates without a reason.
 
-## Wiring plan
+## Provisional wiring plan
 
-All grounds must be common. Verify every board's printed pin labels before wiring.
+This is a starting allocation, not a production schematic. Verify the exact board revision and every breakout's printed labels before connecting power. All grounds must be common.
 
 ### Battery and power
 
-- Connect the protected single-cell LiPo to the XIAO **BAT+** and **BAT−** pads with the matching JST pigtail.
-- Check polarity with the battery labels and a meter before soldering. Seeed's setup guide notes that the XIAO battery connection is soldered and the board has onboard charging through USB.
-- Power the DRV2605L board from XIAO **3V3** and **GND** so its I2C pull-ups remain at safe 3.3 V logic.
-- Power the MAX98357A amplifier from the LiPo/battery supply or a suitable regulated supply within its board's voltage rating. Join its ground to XIAO ground. Keep speaker volume moderate to reduce battery sag and resets.
+- Connect the protected single-cell LiPo to the XIAO **BAT+** and **BAT−** pads using a verified matching pigtail. Check polarity against the battery label and with a meter before soldering.
+- Seeed documents USB charging for the XIAO battery connection; use the board's documented charging method and verify the actual board revision.
+- DRV2605L **VCC** → XIAO **3V3**; **GND** → common ground, provided the breakout supports this supply and keeps I2C pull-ups at 3.3 V.
+- MAX98357A **VIN** → a verified supply within the purchased breakout's rating; **GND** → common ground. The MAX98357A device supports 2.5–5.5 V, but the breakout implementation and battery/load behavior still need checking.
+- Camera, Wi-Fi, amplifier, and motor can create simultaneous current peaks. Measure/test the combined load and watch for brownouts before finalizing the battery and supply wiring.
 
-### Shutter button and capture indicator
+### Shutter and indicator
 
 - Button terminal 1 → XIAO **D3 / GPIO4**.
 - Button terminal 2 → **GND**.
-- Configure the input with the internal pull-up; no external resistor is needed for this button.
-- Use the existing LED and its resistor as a visible capture indicator on a free GPIO.
+- Configure the input with its internal pull-up; no external pull-up is needed for this button wiring.
+- Wire the existing LED with its current-limiting resistor to an **unconflicted GPIO to be selected**. Do not assign GPIO21 without resolving the conflict: the Sense pin map also assigns GPIO21 to onboard microSD chip-select. Confirm the chosen GPIO does not collide with the actual board revision or firmware peripherals.
+- Firmware must turn the indicator on before exposure. If indicator activation fails, do not capture. Use distinct visible LED patterns for ready, capture, success, and failure; haptic/audio feedback can be added.
 
 ### Haptic motor
 
 - DRV2605L **SDA** → XIAO **D4 / GPIO5**.
 - DRV2605L **SCL** → XIAO **D5 / GPIO6**.
-- DRV2605L **VCC** → XIAO **3V3**; **GND** → common ground.
-- Vibration motor's two leads → driver **OUT+** and **OUT−**.
-- Do not connect the motor directly to an ESP32 GPIO. Confirm the exact Amazon driver board provides accessible motor outputs before ordering.
+- Driver **VCC** → **3V3** and **GND** → common ground only after confirming breakout ratings/pull-ups.
+- Motor's two leads → driver **OUT+** and **OUT−**. Never connect the motor directly to an ESP32 GPIO.
 
 ### Speaker
 
-- MAX98357A **BCLK**, **LRC/WS**, and **DIN** → XIAO I2S-capable GPIOs. A starting allocation is **D0**, **D1**, and **D2** respectively; the firmware pin configuration must match.
-- MAX98357A **VIN** → approved amplifier supply; **GND** → common ground.
-- Speaker leads → amplifier **SPK+** and **SPK−** terminals.
-- Do not connect either speaker terminal to ground; the amplifier uses a differential output.
+- MAX98357A **BCLK** → **D0 / GPIO1**; **LRC/WS** → **D1 / GPIO2**; **DIN** → **D2 / GPIO3**. Match the firmware I2S configuration to this provisional mapping.
+- Speaker leads → amplifier **SPK+** and **SPK−**. The output is differential; do not connect either speaker lead to ground.
+- Keep audio volume moderate during power integration.
 
 ### Camera and microSD
 
-- Attach the camera module to the Sense expansion connector.
-- Insert a microSD card (maximum 32 GB per Seeed's guide) for local storage and format it FAT32.
-- Keep the camera and microSD-reserved pins free. The suggested D0–D5 peripheral allocation above avoids the documented microSD pins, but verify the selected firmware pin map.
+- Attach the camera module to the Sense expansion connector and configure firmware for the exact camera sensor supplied with the board.
+- The Sense camera uses dedicated expansion-board GPIOs. The onboard microSD uses GPIO21 for chip select and GPIO7/8/9 for SPI. Keep these pins reserved when using the onboard card slot.
+- Seeed documents microSD cards up to 32 GB, FAT32. Enable PSRAM in the selected camera firmware configuration as required by Seeed's camera guide.
 
-## Repository organization
+## Firmware and data requirements
 
-Current root files:
+- Implement button debounce and one-image-per-press behavior.
+- Make the capture indicator state machine reliable: indicator on before capture, remains on throughout exposure, then off; refuse capture if the indicator cannot be activated.
+- Provide an unambiguous LED status/failure pattern independent of speaker and haptic availability.
+- Start with local microSD capture. Add Wi-Fi transfer only after destination setup, credential storage, delivery feedback, and failure behavior are defined. Never ship credentials in source control.
+- Avoid continuous recording and automatic transmission; this is a deliberate still-photo device.
 
-- `README.md` — short project introduction.
-- `goal.md` — this project's behavior, parts, and wiring plan.
-- `LICENSE` — repository license.
-- `Animal Camera + Haptics BOM.xlsx` — newer Seeed-first parts list.
-- `Wearable Camera Assistant BOM.xlsx` — earlier sourcing comparison.
+## Compatibility checks before assembly
 
-Firmware and detailed assembly drawings have not been added yet. When created, keep implementation in `firmware/`, schematics and wiring diagrams in `hardware/`, and build/test notes in `docs/`.
+1. Inspect both BOMs and reconcile them with parts actually owned or purchased.
+2. Confirm the exact camera sensor/revision, haptic driver output pins, haptic motor type/rating, amplifier breakout voltage range, and speaker connector.
+3. Confirm battery protection, connector mate, polarity, physical fit, and the board's documented charge method.
+4. Select and document a capture-indicator GPIO that does not conflict with microSD or other peripherals.
+5. Draw a definitive schematic/wiring diagram from the actual labels; keep battery polarity and common-ground requirements explicit.
+6. Test camera + microSD + Wi-Fi + audio + haptic under combined peak load and document brownout behavior before final assembly.
 
-## Compatibility checks still required
+## Repository layout
 
-1. Confirm the exact DRV2605L Amazon board has accessible OUT+/OUT− motor connections.
-2. Confirm the bought coin motor is a compatible two-wire 3 V ERM actuator.
-3. Match the EEMB battery's JST plug to the cable set, and verify polarity before soldering.
-4. Confirm the speaker connector can reach the MAX98357A screw terminal; use an adapter or properly terminated wire if needed.
-5. Check the battery listing is actually available and use a visible capture indicator.
-6. Test camera + Wi-Fi + audio + haptic together for brownouts before final assembly.
+- `goal.md` — product behavior, current parts candidates, provisional wiring, and acceptance requirements.
+- `PROJECT_ANALYSIS.md` — project status, design risks, and recommended build sequence.
+- `README.md` — short entry point and links to the two BOMs.
+- `Animal Camera + Haptics BOM.xlsx` — newer sourcing list.
+- `Wearable Camera Assistant BOM.xlsx` — earlier sourcing/compatibility comparison.
+- `firmware/` — firmware when added.
+- `hardware/` — definitive schematic, pin map, and assembly diagrams when added.
+- `docs/` — build, flash, operation, and test notes when added.
 
+Firmware, final schematic, enclosure, and detailed assembly/operation instructions remain to be created.
+
+## Primary references
+
+- [Seeed XIAO ESP32-S3 Sense setup and pin map](https://wiki.seeedstudio.com/xiao_esp32s3_getting_started/)
+- [Seeed camera and microSD guide](https://wiki.seeedstudio.com/xiao_esp32s3_camera_usage/)
+- [TI DRV2605L datasheet](https://www.ti.com/lit/ds/symlink/drv2605l.pdf)
+- [Analog Devices MAX98357A product information](https://www.analog.com/en/products/MAX98357A.html)
 

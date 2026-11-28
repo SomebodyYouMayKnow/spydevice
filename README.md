@@ -1,13 +1,15 @@
-# Wearable Camera Assistant BOM
+# Visible Camera Assistant
 
-Sourced component list and electrical compatibility review for a consent-based wearable camera assistant prototype.
+A portable, button-operated camera assistant built around the Seeed Studio XIAO ESP32-S3 Sense. The planned device captures a still photo on a deliberate button press, shows a conspicuous capture indicator, gives haptic feedback, and can play a short audio cue. Photos are stored locally or sent only to an owner-configured destination.
 
-## Contents
+This is a visible, consent-based photography project. Hidden recording and covert transmission are out of scope.
 
-- `Wearable Camera Assistant BOM.xlsx` — purchase links, listed prices, compatibility checks, proposed GPIO map, and runtime estimate.
+## Project files
 
-## Price summary
+- [Project goal and provisional wiring](goal.md)
+- [Project analysis, status, risks, and next steps](PROJECT_ANALYSIS.md)
+- [Animal Camera + Haptics BOM](Animal%20Camera%20%2B%20Haptics%20BOM.xlsx) — newer Seeed-first list
+- [Wearable Camera Assistant BOM](Wearable%20Camera%20Assistant%20BOM.xlsx) — earlier sourcing and compatibility comparison
 
-Prices were checked on November 18, 2026. The listed core parts total $61.77 before shipping and tax. The optional prototype PCB brings the listed total to $66.27.
+The BOMs are candidate purchase lists; verify actual parts and board labels before wiring. Firmware, final schematic, enclosure, and assembly instructions are not yet in the repository. See `goal.md` for current requirements and unresolved hardware checks.
 
-Runtime and physical fit remain estimates. Confirm battery polarity before connection, measure current with the intended camera/Wi-Fi/audio/haptic workload, and verify the complete assembly against the garment and enclosure dimensions. The BOM calls for an obvious external recording indicator during recording.
