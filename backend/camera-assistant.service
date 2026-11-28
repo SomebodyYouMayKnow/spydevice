@@ -16,6 +16,8 @@ NoNewPrivileges=true
 ProtectSystem=strict
 ProtectHome=true
 PrivateTmp=true
+StateDirectory=camera-assistant
+Environment=HISTORY_DB=/var/lib/camera-assistant/history.db
 
 [Install]
 WantedBy=multi-user.target
