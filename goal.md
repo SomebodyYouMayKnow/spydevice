@@ -88,7 +88,7 @@ This is a starting allocation, not a production schematic. Verify the exact boar
 - Implement button debounce and one-image-per-press behavior.
 - Make the capture indicator state machine reliable: indicator on before capture, remains on throughout exposure, then off; refuse capture if the indicator cannot be activated.
 - Provide an unambiguous LED status/failure pattern independent of speaker and haptic availability.
-- Start with local microSD capture. Add Wi-Fi transfer only after destination setup, credential storage, delivery feedback, and failure behavior are defined. Never ship credentials in source control.
+- Start with local microSD capture. Add Wi-Fi transfer only after destination setup, credential storage, delivery feedback, and failure behavior are defined. Never ship credentials in source control. The backend contract is in `backend/README.md`.
 - Avoid continuous recording and automatic transmission; this is a deliberate still-photo device.
 
 ## Compatibility checks before assembly
@@ -108,10 +108,11 @@ This is a starting allocation, not a production schematic. Verify the exact boar
 - `Animal Camera + Haptics BOM.xlsx` — newer sourcing list.
 - `Wearable Camera Assistant BOM.xlsx` — earlier sourcing/compatibility comparison.
 - `firmware/` — firmware when added.
+- `backend/` — image gateway, AI request handling, optional WAV speech, and deployment examples.
 - `hardware/` — definitive schematic, pin map, and assembly diagrams when added.
 - `docs/` — build, flash, operation, and test notes when added.
 
-Firmware, final schematic, enclosure, and detailed assembly/operation instructions remain to be created.
+ESP32 firmware, final schematic, enclosure, and detailed assembly/operation instructions remain to be created. Backend deployment, the owner's prompt, API credentials, and the public HTTPS endpoint also remain to be configured.
 
 ## Primary references
 

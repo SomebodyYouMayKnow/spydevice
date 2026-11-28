@@ -8,8 +8,9 @@ This is a visible, consent-based photography project. Hidden recording and cover
 
 - [Project goal and provisional wiring](goal.md)
 - [Project analysis, status, risks, and next steps](PROJECT_ANALYSIS.md)
+- [Image gateway backend and device protocol](backend/README.md)
 - [Animal Camera + Haptics BOM](Animal%20Camera%20%2B%20Haptics%20BOM.xlsx) — newer Seeed-first list
 - [Wearable Camera Assistant BOM](Wearable%20Camera%20Assistant%20BOM.xlsx) — earlier sourcing and compatibility comparison
 
-The BOMs are candidate purchase lists; verify actual parts and board labels before wiring. Firmware, final schematic, enclosure, and assembly instructions are not yet in the repository. See `goal.md` for current requirements and unresolved hardware checks.
+The BOMs are candidate purchase lists; verify actual parts and board labels before wiring. The backend code is present, while ESP32 firmware, final schematic, enclosure, and assembly instructions still need to be built. See `goal.md` for current requirements and unresolved hardware checks.
 

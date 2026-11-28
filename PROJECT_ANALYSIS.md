@@ -64,7 +64,7 @@ The proposed I2S pins D0–D2 and haptic I2C pins D4–D5 are exposed XIAO pins 
 
 ## Current state and next concrete task
 
-The GitHub repository is `SomebodyYouMayKnow/spydevice` on `main`. The remote repository contains `README.md`, `goal.md`, `LICENSE`, and both BOM workbooks. In this local workspace snapshot, the workbooks and LICENSE are not present, so their contents could not be reviewed here. There is no firmware, definitive schematic, enclosure, or assembly manual yet.
+The GitHub repository is `SomebodyYouMayKnow/spydevice` on `main`. The remote repository contains `README.md`, `goal.md`, `LICENSE`, and both BOM workbooks. In this local workspace snapshot, the workbooks and LICENSE are not present, so their contents could not be reviewed here. An image gateway backend now exists in `backend/`, but it still needs the owner's prompt, API project key, device token, HTTPS hostname, and VPS deployment. There is no ESP32 firmware, definitive schematic, enclosure, or assembly manual yet.
 
 The next useful task is to inspect the BOM workbooks and the actual parts, then resolve the capture-indicator GPIO and exact breakout wiring before making a definitive schematic or firmware pin configuration. Start firmware validation with button/indicator and camera/microSD, then add haptics, audio, and Wi-Fi delivery in stages.
 

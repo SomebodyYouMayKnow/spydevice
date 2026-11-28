@@ -1,0 +1,22 @@
+[Unit]
+Description=Camera assistant image gateway
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=cameraassistant
+Group=cameraassistant
+WorkingDirectory=/opt/camera-assistant/backend
+EnvironmentFile=/etc/camera-assistant.env
+ExecStart=/usr/bin/python3 /opt/camera-assistant/backend/server.py
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
+
