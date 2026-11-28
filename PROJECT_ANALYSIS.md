@@ -12,7 +12,7 @@ Double press during speech restarts playback. Double press after output repeats 
 
 - `backend/server.py`: JPEG upload, device token check, session history, Codex CLI image analysis with a JSON schema, local WAV synthesis, repeat and reset endpoints.
 - `backend/prompt.txt`: question/part selection instructions and five output examples.
-- `backend/test_backend.py`: local handler test with mocked OpenAI responses; no live API call.
+- `backend/test_backend.py`: local handler test with mocked Codex responses; no live Codex call.
 - `backend/smoke_test.py`: live HTTPS smoke test with a supplied JPEG after deployment.
 - `backend/camera-assistant.service` and `backend/Caddyfile.example`: deployment examples for a loopback Python service behind Caddy.
 - `backend/camera-assistant-direct-tls.service`: service currently deployed on the VPS with direct HTTPS on TCP 443.

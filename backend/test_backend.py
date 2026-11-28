@@ -14,11 +14,8 @@ from backend import server
 
 def model_result(answer):
     return {
-        "status": "completed",
-        "output": [{
-            "type": "message",
-            "content": [{"type": "output_text", "text": json.dumps(answer)}],
-        }],
+        "ok": True,
+        "outputs": [{"text": json.dumps(answer)}],
     }
 
 
@@ -38,7 +35,7 @@ class GatewayTest(unittest.TestCase):
         self.old_db = server.DB_PATH
         server.DB_PATH = Path(self.temp.name) / "history.db"
         server.AUDIO.clear()
-        self.env = patch.dict(os.environ, {"OPENAI_API_KEY": "fake", "DEVICE_TOKEN": "device-secret"})
+        self.env = patch.dict(os.environ, {"DEVICE_TOKEN": "device-secret"})
         self.env.start()
 
     def tearDown(self):
@@ -88,14 +85,13 @@ class GatewayTest(unittest.TestCase):
         responses = iter([context, answer, mcq])
         histories = []
 
-        def fake_openai(path, payload, *, audio=False):
-            if path == "audio/speech":
-                self.assertEqual(payload["response_format"], "wav")
-                return wav_bytes()
-            histories.append(payload["input"][0]["content"][0]["text"])
-            return model_result(next(responses))
+        def fake_openclaw(image, prompt):
+            self.assertEqual(image, jpeg)
+            histories.append(prompt)
+            return next(responses)
 
-        with patch.object(server, "openai_request", fake_openai):
+        with patch.object(server, "codex_run", fake_openclaw), \
+                patch.object(server, "synthesize", lambda speech: wav_bytes()):
             status, _, _ = self.request("POST", "/v1/capture", jpeg, authorized=False, content_type="image/jpeg")
             self.assertEqual(status, 401)
             status, _, raw = self.request("POST", "/v1/capture?voice=1", jpeg, content_type="image/jpeg")
@@ -129,7 +125,5 @@ class GatewayTest(unittest.TestCase):
             status, _, raw = self.request("POST", "/v1/repeat")
             self.assertEqual((status, json.loads(raw)["error"]), (404, "no_previous_answer"))
 
-
 if __name__ == "__main__":
     unittest.main()
-

@@ -1,6 +1,7 @@
 backend/.env
+backend/.key-setup-tmp/
 backend/__pycache__/
 *.pyc
 backend/history.db
+backend/test-answer*.wav
 firmware/camera_assistant/secrets.h
-
